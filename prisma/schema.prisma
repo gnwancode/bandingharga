@@ -1,0 +1,97 @@
+// Schema: Aplikasi Bandingkan Harga Produk Grosir (Crowdsourced)
+// Lihat project.md untuk desain data asli
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id             String   @id @default(cuid())
+  nama           String
+  email          String   @unique
+  passwordHash   String
+  role           String   @default("USER") // USER | ADMIN
+  reputasiScore  Int      @default(0)
+  level          String   @default("BRONZE") // BRONZE | SILVER | GOLD
+  createdAt      DateTime @default(now())
+  priceEntries   PriceEntry[]
+  validations    Validation[]
+  reputationLogs ReputationLog[]
+}
+
+model Store {
+  id           String       @id @default(cuid())
+  nama         String
+  alamat       String?
+  kota         String
+  jenisToko    String? // grosir | retail | minimarket | supermarket
+  lat          Float?
+  lng          Float?
+  createdAt    DateTime     @default(now())
+  priceEntries PriceEntry[]
+}
+
+model Product {
+  id           String       @id @default(cuid())
+  nama         String
+  barcode      String?      @unique
+  kategori     String?
+  satuan       String? // pcs | kg | liter | sachet | dll
+  fotoUrl      String?
+  createdAt    DateTime     @default(now())
+  priceEntries PriceEntry[]
+
+  @@index([nama])
+  @@index([barcode])
+}
+
+model PriceEntry {
+  id                String       @id @default(cuid())
+  productId         String
+  storeId           String
+  userId            String
+  harga             Int // dalam Rupiah (integer)
+  tanggalBeli       DateTime
+  fotoStrukUrl      String
+  imageHash         String? // hash gambar struk untuk deteksi duplikat
+  ocrExtractedData  Json? // hasil OCR (items, total, dll)
+  status            String       @default("PENDING") // PENDING | VERIFIED | NEEDS_REVIEW | REJECTED
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @default(now()) @updatedAt
+  product           Product      @relation(fields: [productId], references: [id])
+  store             Store        @relation(fields: [storeId], references: [id])
+  user              User         @relation(fields: [userId], references: [id])
+  validations       Validation[]
+
+  @@index([productId, status])
+  @@index([imageHash])
+  @@index([status])
+}
+
+model Validation {
+  id               String     @id @default(cuid())
+  priceEntryId     String
+  validatorUserId  String
+  vote             String // VALID | INVALID | REPORT
+  catatan          String?
+  createdAt        DateTime   @default(now())
+  priceEntry       PriceEntry @relation(fields: [priceEntryId], references: [id])
+  validatorUser    User       @relation(fields: [validatorUserId], references: [id])
+
+  @@unique([priceEntryId, validatorUserId])
+}
+
+model ReputationLog {
+  id        String   @id @default(cuid())
+  userId    String
+  aksi      String // SUBMIT | VALIDATED | VALIDATOR_ACCURATE | REPORTED | SUBMIT_INVALID ...
+  poin      Int
+  catatan   String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
